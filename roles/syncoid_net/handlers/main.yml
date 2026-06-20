@@ -1,0 +1,4 @@
+# roles/syncoid_net/handlers/main.yml
+
+- name: reload interfaces
+  command: ifreload -a

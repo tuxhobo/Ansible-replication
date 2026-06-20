@@ -1,0 +1,25 @@
+# inventories/group_vars/truenas_hosts/main.yml
+---
+# TrueNAS managed exclusively via REST API from the control node.
+# No SSH connection to TrueNAS hosts.
+ansible_connection: local
+ansible_python_interpreter: /usr/bin/python3
+
+# API base URL — resolves per host at runtime via ansible_host
+truenas_api_base: "https://{{ ansible_host }}/api/v2.0"
+truenas_validate_certs: false
+
+# truenas_api_key is defined per host in host_vars vault (separate key per host)
+
+# Interface names — consistent across both TrueNAS VMs (same VirtIO template)
+# Verified: enp6s18 management, enp6s19 replication
+truenas_replication_interface: "enp6s19"
+truenas_management_interface:  "enp6s18"
+
+truenas_management_dhcp:  true
+truenas_replication_dhcp: false
+truenas_replication_prefix: 28
+
+# FUTURE: TrueNAS v26 removes REST API in favour of WebSocket (Middleware Client).
+# All API interaction is isolated in roles/*/tasks/api_call.yml to contain that refactor.
+# Target: ~2027. See context.md.

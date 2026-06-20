@@ -1,0 +1,38 @@
+# playbooks/create-lxc.yml
+#
+# Creates the syncoid LXC container (CT 107) on lala100.
+# This is a one-time provisioning step — run once before syncoid.yml.
+#
+# What this playbook does:
+#   - Creates CT 107 (syncoid100) on lala100 via the Proxmox REST API
+#   - Starts the container
+#   - Waits for SSH to be available on 10.0.0.107
+#
+# What this playbook does NOT do:
+#   - Bootstrap the ansible user (manual step — see RUNBOOK.md Phase 2b)
+#   - Configure the replication network (replication-net.yml)
+#   - Deploy syncoid (syncoid.yml)
+#
+# Prerequisites:
+#   - vault_pve_api_token populated and encrypted for lala100
+#   - vault_lxc_root_password populated and encrypted for lala100
+#   - Debian 13 template present on lala100 local storage
+#   - ansible_ssh_private_key_file key pair exists (key is injected into container)
+#
+# Run: ansible-playbook playbooks/create-lxc.yml
+
+---
+- name: Create syncoid LXC container on lala100
+  hosts: lala100
+  gather_facts: false
+
+  vars:
+    # Pull LXC topology from lala107 host_vars — container lives on lala100
+    lxc_vmid:     "{{ hostvars['lala107'].lxc_vmid }}"
+    lxc_hostname: "{{ hostvars['lala107'].lxc_hostname }}"
+    lxc_ip:       "{{ hostvars['lala107'].lxc_ip }}"
+    lxc_gateway:  "{{ hostvars['lala107'].lxc_gateway }}"
+
+  roles:
+    - role: proxmox_lxc
+      tags: [provision]

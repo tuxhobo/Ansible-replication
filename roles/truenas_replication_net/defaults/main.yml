@@ -1,0 +1,3 @@
+# roles/truenas_replication_net/defaults/main.yml
+
+replication_net_mode: verify

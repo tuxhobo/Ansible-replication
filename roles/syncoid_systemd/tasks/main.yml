@@ -1,0 +1,61 @@
+# roles/syncoid_systemd/tasks/main.yml
+#
+# Deploys the syncoid systemd service and timer from templates.
+# Stops and disables any existing service before replacing.
+# Re-enables and starts the timer after deployment.
+# Idempotent — safe to re-run.
+#
+# Required inventory vars:
+#   syncoid              (group_vars/syncoid_hosts)
+#   syncoid_timer        (group_vars/syncoid_hosts)
+#   syncoid_service_name (host_vars/lala107)
+
+---
+- name: Stop and disable existing syncoid timer if running
+  ansible.builtin.systemd:
+    name: "{{ syncoid_service_name }}.timer"
+    state: stopped
+    enabled: false
+  failed_when: false
+
+- name: Deploy syncoid service file from template
+  ansible.builtin.template:
+    src:   syncoid.service.j2
+    dest:  "/etc/systemd/system/{{ syncoid_service_name }}.service"
+    owner: root
+    group: root
+    mode:  "0644"
+  notify: reload systemd
+
+- name: Deploy syncoid timer file from template
+  ansible.builtin.template:
+    src:   syncoid.timer.j2
+    dest:  "/etc/systemd/system/{{ syncoid_service_name }}.timer"
+    owner: root
+    group: root
+    mode:  "0644"
+  notify: reload systemd
+
+- name: Flush handlers to reload systemd before enabling timer
+  meta: flush_handlers
+
+- name: Enable and start syncoid timer
+  ansible.builtin.systemd:
+    name:    "{{ syncoid_service_name }}.timer"
+    enabled: true
+    state:   started
+
+- name: Verify timer is active
+  command: systemctl is-active {{ syncoid_service_name }}.timer
+  register: timer_state
+  changed_when: false
+  failed_when: timer_state.stdout != 'active'
+
+- name: Show timer status
+  command: systemctl status {{ syncoid_service_name }}.timer
+  register: timer_status
+  changed_when: false
+
+- name: Report timer status
+  debug:
+    msg: "{{ timer_status.stdout_lines }}"

@@ -1,0 +1,63 @@
+# playbooks/replication-net.yml
+#
+# Configures the point-to-point replication network across both sites.
+# Idempotent — expected to be a no-op on a correctly configured system.
+#
+# Play order:
+#   1. Proxmox hosts — bond0 and vmbr1 via REST API
+#   2. Proxmox VM network attachments — attach vmbr1 to TrueNAS VMs and syncoid LXC via REST API
+#   3. TrueNAS hosts — replication interface and static routes via REST API
+#   4. Smoke test — ping all replication addresses from lala107
+#
+# Prerequisites:
+#   - vault_pve_api_token set in lala100 and lala150 host_vars vaults
+#   - truenas_api_key set in lala110 and lala160 host_vars vaults
+#
+# Run:      ansible-playbook playbooks/replication-net.yml
+# Dry run:  ansible-playbook playbooks/replication-net.yml --check
+
+---
+- name: Preflight — assert inventory consistency
+  hosts: proxmox_hosts
+  gather_facts: false
+
+  roles:
+    - role: replication_preflight
+      tags: [always, preflight]
+
+- name: Configure Proxmox replication bond and bridge
+  hosts: proxmox_hosts
+  gather_facts: false
+
+  roles:
+    - role: pve_replication_net
+      tags: [pve_net]
+      vars:
+        replication_net_mode: apply
+
+- name: Attach replication bridge to VMs and LXC containers
+  hosts: proxmox_hosts
+  gather_facts: false
+
+  roles:
+    - role: pve_vm_net
+      tags: [vm_net]
+
+- name: Configure TrueNAS replication interface and static routes
+  hosts: truenas_hosts
+  gather_facts: false
+
+  roles:
+    - role: truenas_replication_net
+      tags: [truenas_net]
+      vars:
+        replication_net_mode: apply
+
+- name: Smoke test — verify replication network connectivity
+  hosts: syncoid_hosts
+  gather_facts: false
+  become: true
+
+  roles:
+    - role: replication_net_validate
+      tags: [validate, smoke_test]

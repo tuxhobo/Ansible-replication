@@ -1,0 +1,20 @@
+# roles/syncoid_systemd/templates/syncoid.service.j2
+# Ansible managed — do not edit manually
+
+[Unit]
+Description=Syncoid replication of pool {{ syncoid.pool }} from {{ syncoid.source_host }} to {{ syncoid.destination_host }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{ syncoid.remote_user }}
+ExecStart=/usr/local/bin/syncoid \
+{% for flag in syncoid.flags %}
+  {{ flag }} \
+{% endfor %}
+  {{ syncoid.remote_user }}@{{ syncoid.source_host }}:{{ syncoid.pool }} \
+  {{ syncoid.remote_user }}@{{ syncoid.destination_host }}:{{ syncoid.pool }}
+
+SuccessExitStatus={{ syncoid_timer.success_exit_status }}
+TimeoutStartSec={{ syncoid_timer.timeout_start_sec }}

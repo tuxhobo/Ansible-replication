@@ -1,0 +1,38 @@
+# roles/replication_net_validate/tasks/main.yml
+#
+# Verifies replication network connectivity from syncoid_hosts.
+# Pings all replication addresses defined in replication_ping_targets.
+# Read-only — no changes.
+#
+# Required inventory vars:
+#   replication_ping_targets   (host_vars/lala107)
+
+---
+- name: Show replication routing table
+  command: ip route show
+  register: ip_route
+  changed_when: false
+
+- name: Report routing table
+  debug:
+    msg: "{{ ip_route.stdout_lines }}"
+
+- name: Ping replication addresses
+  command: ping -c 3 -W 2 {{ item }}
+  register: ping_results
+  changed_when: false
+  failed_when: false
+  loop: "{{ replication_ping_targets }}"
+
+- name: Report ping results
+  debug:
+    msg: >
+      {{ inventory_hostname }} → {{ item.item }}:
+      {{ 'REACHABLE' if item.rc == 0 else 'UNREACHABLE' }}
+  loop: "{{ ping_results.results }}"
+
+- name: Fail if any replication address is unreachable
+  fail:
+    msg: "{{ inventory_hostname }} cannot reach {{ item.item }} on replication network."
+  loop: "{{ ping_results.results }}"
+  when: item.rc != 0

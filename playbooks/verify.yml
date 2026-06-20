@@ -1,0 +1,38 @@
+# playbooks/verify.yml
+---
+- name: Verify Proxmox host replication network configuration
+  hosts: proxmox_hosts
+  gather_facts: false
+
+  roles:
+    - role: replication_preflight
+      tags: [preflight]
+
+    - role: pve_replication_net
+      tags: [verify, pve_net]
+      vars:
+        replication_net_mode: verify
+
+- name: Verify TrueNAS replication network configuration
+  hosts: truenas_hosts
+  gather_facts: false
+
+  roles:
+    - role: truenas_replication_net
+      tags: [verify, truenas_net]
+      vars:
+        replication_net_mode: verify
+
+- name: Verify syncoid LXC replication network and connectivity
+  hosts: syncoid_hosts
+  gather_facts: false
+  become: true
+
+  roles:
+    - role: syncoid_net
+      tags: [verify, syncoid_net]
+      vars:
+        replication_net_mode: verify
+
+    - role: replication_net_validate
+      tags: [verify, connectivity]

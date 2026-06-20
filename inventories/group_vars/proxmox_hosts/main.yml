@@ -1,0 +1,60 @@
+# inventories/group_vars/proxmox_hosts/main.yml
+---
+# Proxmox hosts use API token authentication via REST API.
+# No SSH connection.
+ansible_connection: local
+ansible_python_interpreter: /usr/bin/python3
+
+pve_api:
+  host: "{{ ansible_host }}"
+  user: "ansible@pam"
+  token_id: "automation"
+  token_secret: "{{ vault_pve_api_token }}"
+  validate_certs: false
+
+# Bond configuration — identical on both hosts
+proxmox_bond:
+  name: "bond0"
+  slaves:
+    - "eno2"
+    - "eno3"
+    - "eno4"
+  mode: "balance-xor"
+  hash_policy: "layer3+4"
+
+# Bridge — name, ports, and options are identical on both hosts
+# IP address is host-specific — defined in host_vars
+proxmox_bridge:
+  name: "vmbr1"
+  autostart: true
+  bridge_ports: "bond0"
+  bridge_stp: "off"
+  bridge_fd: 0
+  comment: "Replication bridge"
+  prefix_len: 28
+
+# Default LXC provisioning values consumed by the proxmox_lxc role.
+# Topology values (vmid, ip, gateway, memory, cores, disk) belong in host_vars.
+# These are defaults — override in host_vars where a container differs.
+
+lxc_ostemplate: "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
+lxc_memory:     512
+lxc_swap:       512
+lxc_disk:       "8"     # GB
+lxc_cores:      1
+lxc_unprivileged: true
+lxc_onboot:     true
+lxc_features:
+  nesting: false
+
+lxc_nameserver:  "10.0.0.1"
+lxc_searchdomain: "local"
+
+# Storage targets — used by proxmox_lxc role
+# local: template/ISO storage
+# local-lvm: VM disk storage
+pve_storage_local: "local"
+pve_storage_vm:    "local-lvm"
+pve_network_bridge: "vmbr0"
+
+ansible_ssh_private_key_file: ~/.ssh/ansible_pbs_key

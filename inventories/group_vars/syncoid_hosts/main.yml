@@ -1,0 +1,52 @@
+# inventories/group_vars/syncoid_hosts/main.yml
+---
+ansible_user: ansible
+ansible_become: true
+ansible_become_method: sudo
+
+# Packages required on syncoid hosts
+syncoid_packages:
+  - zstd
+  - tmux
+
+# syncoid binary install parameters
+syncoid_install:
+  bin_dest: "/usr/local/bin/syncoid"
+  github_repo: "jimsalterjrs/sanoid"
+  version: "2.3.0"   #  run 'syncoid --version' on lala107 and pin to that tag
+
+# Users required on syncoid hosts
+syncoid_users:
+  - name: "replicator"
+    shell: "/bin/bash"
+    groups: []
+
+# NTP — systemd-timesyncd is present on Debian 12 by default; configure it
+syncoid_ntp_servers:
+  - "pool.ntp.org"
+
+# Replication network interface name inside the LXC
+syncoid_replication_interface: "eth1"
+
+# Syncoid invocation parameters
+syncoid:
+  source_host:      "172.16.100.2"
+  destination_host: "172.16.150.2"
+  pool:             "atl"
+  remote_user:      "replicator"
+  flags:
+    - "--recursive"
+    - "--skip-parent"
+    - "--compress=zstd-fast"
+    - "--preserve-recordsize"
+    - "--preserve-properties"
+
+# Systemd timer parameters
+syncoid_timer:
+  on_calendar:        "*-*-* 01:00:00"
+  accuracy_sec:       "1s"
+  persistent:         true
+  timeout_start_sec:  "20h"
+  success_exit_status: "0 1 2"
+
+ansible_ssh_private_key_file: "~/.ssh/ansible_pbs_key"

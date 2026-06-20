@@ -1,0 +1,12 @@
+# inventories/host_vars/lala160/main.yml
+---
+# truenas_api_base resolves from group_vars: "https://{{ ansible_host }}/api/v2.0"
+# truenas_api_key defined in vault.yml
+
+truenas_replication_ip: "172.16.150.2"
+
+# Static route to reach primary replication subnet
+# Gateway is self (172.16.150.2) — confirmed from running system
+truenas_static_routes:
+  - destination: "172.16.100.0/28"
+    gateway:     "172.16.150.2"

@@ -1,0 +1,66 @@
+# roles/replication_preflight/tasks/main.yml
+#
+# Asserts internal consistency of inventory before any changes are made.
+# No changes to any system. Fails fast on misconfiguration.
+
+---
+- name: Assert lala100 cross-site route matches lala150 bridge subnet
+  assert:
+    that:
+      - hostvars['lala100'].proxmox_replication_routes[0].dest == '172.16.150.0/28'
+    fail_msg: "lala100 cross-site route dest {{ hostvars['lala100'].proxmox_replication_routes[0].dest }} is not 172.16.150.0/28"
+    success_msg: "lala100 cross-site route is correct."
+  run_once: true
+
+- name: Assert lala150 cross-site route matches lala100 bridge subnet
+  assert:
+    that:
+      - hostvars['lala150'].proxmox_replication_routes[0].dest == '172.16.100.0/28'
+    fail_msg: "lala150 cross-site route dest {{ hostvars['lala150'].proxmox_replication_routes[0].dest }} is not 172.16.100.0/28"
+    success_msg: "lala150 cross-site route is correct."
+  run_once: true
+
+- name: Assert lala110 static route targets secondary subnet
+  assert:
+    that:
+      - hostvars['lala110'].truenas_static_routes[0].destination == '172.16.150.0/28'
+    fail_msg: "lala110 static route destination is {{ hostvars['lala110'].truenas_static_routes[0].destination }}, expected 172.16.150.0/28"
+    success_msg: "lala110 static route destination is correct."
+  run_once: true
+
+- name: Assert lala160 static route targets primary subnet
+  assert:
+    that:
+      - hostvars['lala160'].truenas_static_routes[0].destination == '172.16.100.0/28'
+    fail_msg: "lala160 static route destination is {{ hostvars['lala160'].truenas_static_routes[0].destination }}, expected 172.16.100.0/28"
+    success_msg: "lala160 static route destination is correct."
+  run_once: true
+
+- name: Assert syncoid source host matches lala110 replication IP
+  assert:
+    that:
+      - hostvars['lala107'].syncoid.source_host == hostvars['lala110'].truenas_replication_ip
+    fail_msg: >
+      syncoid.source_host {{ hostvars['lala107'].syncoid.source_host }} does not match
+      lala110 truenas_replication_ip {{ hostvars['lala110'].truenas_replication_ip }}
+    success_msg: "syncoid source host matches lala110 replication IP."
+  run_once: true
+
+- name: Assert syncoid destination host matches lala160 replication IP
+  assert:
+    that:
+      - hostvars['lala107'].syncoid.destination_host == hostvars['lala160'].truenas_replication_ip
+    fail_msg: >
+      syncoid.destination_host {{ hostvars['lala107'].syncoid.destination_host }} does not match
+      lala160 truenas_replication_ip {{ hostvars['lala160'].truenas_replication_ip }}
+    success_msg: "syncoid destination host matches lala160 replication IP."
+  run_once: true
+
+- name: Assert no FILL IN placeholders remain in VM attachment MACs
+  assert:
+    that:
+      - "'FILL IN' not in (item.mac | default(''))"
+    fail_msg: "FILL IN placeholder in proxmox_replication_vm_attachments on {{ inventory_hostname }} vmid {{ item.vmid }}"
+    success_msg: "No FILL IN placeholders in VM attachments on {{ inventory_hostname }}."
+  loop: "{{ proxmox_replication_vm_attachments }}"
+  when: proxmox_replication_vm_attachments is defined

@@ -1,0 +1,13 @@
+# roles/syncoid_systemd/templates/syncoid.timer.j2
+# Ansible managed — do not edit manually
+
+[Unit]
+Description=Run syncoid replication of pool {{ syncoid.pool }} daily
+
+[Timer]
+OnCalendar={{ syncoid_timer.on_calendar }}
+AccuracySec={{ syncoid_timer.accuracy_sec }}
+Persistent={{ 'true' if syncoid_timer.persistent else 'false' }}
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,21 @@
+# inventories/host_vars/lala150/main.yml
+---
+# vault_pve_api_token defined in vault.yml
+
+# Confirmed from /etc/network/interfaces on lala150
+proxmox_bridge_ip: "172.16.150.1"
+
+proxmox_replication_routes:
+  - dest: "172.16.100.0/28"
+    via:  "172.16.150.1"
+    dev:  "vmbr1"
+
+# VMs on lala150 that require vmbr1 attachment
+# FILL IN: verify interface index via 'qm config 160'
+proxmox_replication_vm_attachments:
+  - vmid: 160
+    type: vm
+    interface: "net1"
+    bridge: "vmbr1"
+    model: "virtio"
+    mac: "BC:24:11:C0:C4:46"

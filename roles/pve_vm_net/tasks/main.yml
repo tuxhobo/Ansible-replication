@@ -1,0 +1,88 @@
+# roles/pve_vm_net/tasks/main.yml
+#
+# Attaches vmbr1 to each VM/LXC in proxmox_replication_vm_attachments.
+# Uses ansible.builtin.uri against the Proxmox REST API.
+#
+# PVE net device wire format (confirmed from qm config output):
+#   VM:  net1=virtio=<macaddr>,bridge=<bridge>
+#   LXC: net1=name=eth1,bridge=<bridge>,hwaddr=<macaddr>
+#
+# Required inventory vars:
+#   pve_api                              (group_vars/proxmox_hosts)
+#   proxmox_replication_vm_attachments   (host_vars/lala100, host_vars/lala150)
+
+---
+- name: Set Proxmox API base URL and auth header
+  set_fact:
+    pve_api_base:    "https://{{ pve_api.host }}:8006/api2/json"
+    pve_auth_header: "PVEAPIToken={{ pve_api.user }}!{{ pve_api.token_id }}={{ pve_api.token_secret }}"
+
+- name: Query current VM network config
+  ansible.builtin.uri:
+    url:           "{{ pve_api_base }}/nodes/{{ inventory_hostname }}/qemu/{{ item.vmid }}/config"
+    method:        GET
+    headers:
+      Authorization: "{{ pve_auth_header }}"
+    validate_certs: "{{ pve_api.validate_certs }}"
+    status_code:   200
+  loop: "{{ proxmox_replication_vm_attachments }}"
+  loop_control:
+    label: "vmid {{ item.vmid }}"
+  when: item.type == 'vm'
+  register: vm_configs
+  check_mode: false
+
+- name: Attach replication bridge to VM network interface
+  ansible.builtin.uri:
+    url:           "{{ pve_api_base }}/nodes/{{ inventory_hostname }}/qemu/{{ item.item.vmid }}/config"
+    method:        PUT
+    headers:
+      Authorization: "{{ pve_auth_header }}"
+      Content-Type:  application/x-www-form-urlencoded
+    body: "{{ item.item.interface }}={{ item.item.model }}={{ item.item.mac }},bridge={{ item.item.bridge }}"
+    validate_certs: "{{ pve_api.validate_certs }}"
+    status_code:   200
+  loop: "{{ vm_configs.results }}"
+  loop_control:
+    label: "vmid {{ item.item.vmid }} {{ item.item.interface }}"
+  when:
+    - item.item.type == 'vm'
+    - item.json.data[item.item.interface] is not defined
+      or item.item.bridge not in item.json.data[item.item.interface]
+  changed_when: true
+
+- name: Query current LXC network config
+  ansible.builtin.uri:
+    url:           "{{ pve_api_base }}/nodes/{{ inventory_hostname }}/lxc/{{ item.vmid }}/config"
+    method:        GET
+    headers:
+      Authorization: "{{ pve_auth_header }}"
+    validate_certs: "{{ pve_api.validate_certs }}"
+    status_code:   [200, 500]
+  loop: "{{ proxmox_replication_vm_attachments }}"
+  loop_control:
+    label: "vmid {{ item.vmid }}"
+  when: item.type == 'lxc'
+  register: lxc_configs
+  failed_when: false
+  check_mode: false
+
+- name: Attach replication bridge to LXC network interface
+  ansible.builtin.uri:
+    url:           "{{ pve_api_base }}/nodes/{{ inventory_hostname }}/lxc/{{ item.item.vmid }}/config"
+    method:        PUT
+    headers:
+      Authorization: "{{ pve_auth_header }}"
+      Content-Type:  application/x-www-form-urlencoded
+    body: "{{ item.item.interface }}=name=eth1,bridge={{ item.item.bridge }}{% if item.item.mac %},hwaddr={{ item.item.mac }}{% endif %}"
+    validate_certs: "{{ pve_api.validate_certs }}"
+    status_code:   200
+  loop: "{{ lxc_configs.results }}"
+  loop_control:
+    label: "vmid {{ item.item.vmid }} {{ item.item.interface }}"
+  when:
+    - item.item.type == 'lxc'
+    - item.status == 200
+    - item.json.data[item.item.interface] is not defined
+      or item.item.bridge not in item.json.data[item.item.interface]
+  changed_when: true

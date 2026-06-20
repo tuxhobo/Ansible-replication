@@ -1,0 +1,89 @@
+# roles/syncoid_net/tasks/main.yml
+#
+# Configures the replication network interface (eth1) in the syncoid LXC.
+# Adapted from pbs_replication_net — same blockinfile pattern.
+# Does NOT use MAC-based discovery (LXC interface name is stable as eth1).
+# Does NOT manage PVE-side network device attachment (handled by pve_vm_net role).
+#
+# Required inventory vars:
+#   replication.address       (host_vars/lala107)
+#   replication.gateway       (host_vars/lala107)
+#   replication.route_subnet  (host_vars/lala107)
+#   syncoid_replication_interface  (group_vars/syncoid_hosts)
+#
+# Variables:
+#   replication_net_mode: verify | apply  (default: verify)
+
+---
+- name: Assert required replication vars are defined
+  assert:
+    that:
+      - replication is defined
+      - replication.address is defined
+      - replication.gateway is defined
+      - replication.route_subnet is defined
+    fail_msg: "Missing one or more required replication vars in host_vars/lala107"
+
+# ── Interface state ───────────────────────────────────────────────────────────
+
+- name: Check replication interface block exists in /etc/network/interfaces
+  command: grep -qF "auto {{ syncoid_replication_interface }}" /etc/network/interfaces
+  register: iface_exists
+  changed_when: false
+  failed_when: false
+
+- name: "VERIFY: Report interface block status"
+  debug:
+    msg: >
+      {{ syncoid_replication_interface }} block
+      {{ 'present' if iface_exists.rc == 0 else 'MISSING' }}
+      in /etc/network/interfaces on {{ inventory_hostname }}
+  when: replication_net_mode == 'verify'
+
+- name: "VERIFY: Check interface IP matches inventory"
+  command: >
+    grep -F "{{ replication.address }}" /etc/network/interfaces
+  register: ip_check
+  changed_when: false
+  failed_when: false
+  when: replication_net_mode == 'verify'
+
+- name: "VERIFY: Report IP drift"
+  debug:
+    msg: >
+      {{ syncoid_replication_interface }} address {{ replication.address }}
+      {{ 'found' if ip_check.rc == 0 else 'NOT FOUND — drift detected' }}
+      in /etc/network/interfaces on {{ inventory_hostname }}
+  when: replication_net_mode == 'verify'
+
+- name: "APPLY: Write replication interface block to /etc/network/interfaces"
+  blockinfile:
+    path: /etc/network/interfaces
+    marker: "# {mark} ANSIBLE MANAGED - replication interface {{ syncoid_replication_interface }}"
+    block: |
+      auto {{ syncoid_replication_interface }}
+      iface {{ syncoid_replication_interface }} inet static
+              address {{ replication.address }}
+              post-up ip route add {{ replication.route_subnet }} via {{ replication.gateway }}
+              post-down ip route del {{ replication.route_subnet }} via {{ replication.gateway }}
+    insertafter: EOF
+  when:
+    - replication_net_mode == 'apply'
+    - iface_exists.rc != 0
+  notify: reload interfaces
+
+# ── Route state ───────────────────────────────────────────────────────────────
+
+- name: Check cross-site route exists in kernel routing table
+  command: ip route show {{ replication.route_subnet }}
+  register: route_check
+  changed_when: false
+  failed_when: false
+
+- name: "VERIFY: Report route status"
+  debug:
+    msg: >
+      Route {{ replication.route_subnet }} via {{ replication.gateway }}
+      {{ 'present' if route_check.rc == 0 else 'MISSING — interface may need reload' }}
+      on {{ inventory_hostname }}
+  when: replication_net_mode == 'verify'

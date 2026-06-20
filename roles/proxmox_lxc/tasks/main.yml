@@ -1,0 +1,67 @@
+# roles/proxmox_lxc/tasks/main.yml
+#
+# Creates an LXC container via the PVE API, starts it, and waits for SSH.
+# Executes on the PVE parent node (lala100 for syncoid LXC).
+# Uses the pve_api dict from group_vars/proxmox_hosts — consistent with this project.
+#
+# Required inventory vars (proxmox_hosts group_vars):
+#   pve_api.host, pve_api.user, pve_api.token_id, pve_api.token_secret, pve_api.validate_certs
+#
+# Required host_vars (lala107):
+#   lxc_vmid, lxc_hostname, lxc_ip, lxc_gateway
+#
+# Required group_vars (lxc.yml):
+#   lxc_ostemplate, lxc_memory, lxc_swap, lxc_disk, lxc_cores
+#   lxc_unprivileged, lxc_onboot, lxc_features, lxc_nameserver, lxc_searchdomain
+#
+# Required group_vars (proxmox_hosts or host_vars):
+#   pve_storage_local, pve_storage_vm, pve_network_bridge
+
+---
+- name: Create LXC container
+  community.proxmox.proxmox:
+    api_host:         "{{ pve_api.host }}"
+    api_user:         "{{ pve_api.user }}"
+    api_token_id:     "{{ pve_api.token_id }}"
+    api_token_secret: "{{ pve_api.token_secret }}"
+    validate_certs:   "{{ pve_api.validate_certs }}"
+    node:             "{{ inventory_hostname }}"
+    vmid:             "{{ lxc_vmid }}"
+    hostname:         "{{ lxc_hostname }}"
+    ostemplate:       "{{ lxc_ostemplate }}"
+    password:         "{{ vault_lxc_root_password }}"
+    pubkey:           "{{ lookup('file', ansible_ssh_private_key_file + '.pub') }}"
+    storage:          "{{ pve_storage_local }}"
+    disk:             "{{ pve_storage_vm }}:{{ lxc_disk }}"
+    memory:           "{{ lxc_memory }}"
+    swap:             "{{ lxc_swap }}"
+    cores:            "{{ lxc_cores }}"
+    unprivileged:     "{{ lxc_unprivileged }}"
+    onboot:           "{{ lxc_onboot }}"
+    netif:
+      net0: "name=eth0,bridge={{ pve_network_bridge }},ip={{ lxc_ip }},gw={{ lxc_gateway }}"
+    nameserver:   "{{ lxc_nameserver }}"
+    searchdomain: "{{ lxc_searchdomain }}"
+    features:     "nesting={{ lxc_features.nesting | lower }}"
+    state: present
+  tags: [provision, lxc_create]
+
+- name: Start LXC container
+  community.proxmox.proxmox:
+    api_host:         "{{ pve_api.host }}"
+    api_user:         "{{ pve_api.user }}"
+    api_token_id:     "{{ pve_api.token_id }}"
+    api_token_secret: "{{ pve_api.token_secret }}"
+    validate_certs:   "{{ pve_api.validate_certs }}"
+    node:             "{{ inventory_hostname }}"
+    vmid:             "{{ lxc_vmid }}"
+    state: started
+  tags: [provision, lxc_start]
+
+- name: Wait for SSH on LXC container
+  ansible.builtin.wait_for:
+    host:    "{{ lxc_ip.split('/')[0] }}"
+    port:    22
+    timeout: 120
+    delay:   5
+  tags: [provision, lxc_wait]

@@ -1,0 +1,104 @@
+# roles/syncoid_install/tasks/main.yml
+#
+# Installs packages, creates users, deploys syncoid binary, and configures
+# SSH key for the replicator user on the syncoid LXC.
+# Idempotent — safe to re-run.
+#
+# Required inventory vars:
+#   syncoid_packages          (group_vars/syncoid_hosts)
+#   syncoid_users             (group_vars/syncoid_hosts)
+#   syncoid_install           (group_vars/syncoid_hosts)
+#   syncoid_ssh_key_path      (host_vars/lala107)
+#   syncoid_ntp_servers       (group_vars/syncoid_hosts)
+
+---
+# ── Packages ──────────────────────────────────────────────────────────────────
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install required packages
+  ansible.builtin.apt:
+    name: "{{ syncoid_packages }}"
+    state: present
+
+# ── NTP ───────────────────────────────────────────────────────────────────────
+
+- name: Configure systemd-timesyncd NTP servers
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/timesyncd.conf
+    regexp: "^#?NTP="
+    line: "NTP={{ syncoid_ntp_servers | join(' ') }}"
+  notify: restart timesyncd
+
+- name: Enable and start systemd-timesyncd
+  ansible.builtin.systemd:
+    name: systemd-timesyncd
+    enabled: true
+    state: started
+
+# ── Users ─────────────────────────────────────────────────────────────────────
+
+- name: Create required users
+  ansible.builtin.user:
+    name:   "{{ item.name }}"
+    shell:  "{{ item.shell }}"
+    groups: "{{ item.groups }}"
+    state: present
+  loop: "{{ syncoid_users }}"
+
+- name: Create .ssh directory for replicator user
+  ansible.builtin.file:
+    path: "/home/{{ item.name }}/.ssh"
+    state: directory
+    owner: "{{ item.name }}"
+    group: "{{ item.name }}"
+    mode: "0700"
+  loop: "{{ syncoid_users }}"
+
+- name: Generate SSH key for replicator user if not present
+  ansible.builtin.openssh_keypair:
+    path:    "{{ syncoid_ssh_key_path }}"
+    type:    ed25519
+    owner:   "replicator"
+    group:   "replicator"
+    mode:    "0600"
+    state:   present
+  register: ssh_key_result
+
+- name: Display public key for manual installation on TrueNAS hosts
+  debug:
+    msg: >
+      Replicator public key (add to replicator@lala110 and replicator@lala160
+      authorized_keys if not already present):
+      {{ ssh_key_result.public_key }}
+  when: ssh_key_result.changed
+
+# ── syncoid binary ────────────────────────────────────────────────────────────
+
+- name: Assert syncoid version is pinned
+  assert:
+    that:
+      - syncoid_install.version != 'UNSET'
+    fail_msg: >
+      syncoid_install.version is UNSET in group_vars/syncoid_hosts.
+      Run 'syncoid --version' on lala107, set the version tag, then re-run.
+
+- name: Check installed syncoid version
+  command: "{{ syncoid_install.bin_dest }} --version"
+  register: installed_version
+  changed_when: false
+  failed_when: false
+
+- name: Download syncoid binary from GitHub release
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/{{ syncoid_install.github_repo }}/{{ syncoid_install.version }}/syncoid"
+    dest: "{{ syncoid_install.bin_dest }}"
+    mode: "0755"
+    owner: root
+    group: root
+  when: >
+    installed_version.rc != 0 or
+    syncoid_install.version not in (installed_version.stdout | default(''))

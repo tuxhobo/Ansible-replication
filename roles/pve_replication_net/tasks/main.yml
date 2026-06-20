@@ -1,0 +1,143 @@
+# roles/pve_replication_net/tasks/main.yml
+#
+# Verifies bond0 and vmbr1 configuration on Proxmox hosts via REST API.
+# No SSH. Uses ansible.builtin.uri against the Proxmox API.
+# Route persistence is verified indirectly by replication_net_validate on lala107.
+#
+# Required inventory vars:
+#   pve_api                          (group_vars/proxmox_hosts)
+#   proxmox_bond                     (group_vars/proxmox_hosts)
+#   proxmox_bridge                   (group_vars/proxmox_hosts)
+#   proxmox_bridge_ip                (host_vars)
+#
+# Variables:
+#   replication_net_mode: verify | apply  (default: verify)
+
+---
+- name: Set Proxmox API base URL and auth header
+  set_fact:
+    pve_api_base:    "https://{{ pve_api.host }}:8006/api2/json"
+    pve_auth_header: "PVEAPIToken={{ pve_api.user }}!{{ pve_api.token_id }}={{ pve_api.token_secret }}"
+
+# ── Bond ──────────────────────────────────────────────────────────────────────
+
+- name: Query bond0 interface via API
+  ansible.builtin.uri:
+    url:           "{{ pve_api_base }}/nodes/{{ inventory_hostname }}/network/{{ proxmox_bond.name }}"
+    method:        GET
+    headers:
+      Authorization: "{{ pve_auth_header }}"
+    validate_certs: "{{ pve_api.validate_certs }}"
+    status_code:   [200, 500]
+  register: bond_query
+  check_mode: false
+
+- name: "VERIFY: Report bond0 status"
+  debug:
+    msg: >
+      bond0 on {{ inventory_hostname }}:
+      {% if bond_query.status == 200 %}
+      EXISTS — slaves: {{ bond_query.json.data.slaves | default('unknown') }},
+      mode: {{ bond_query.json.data['bond-mode'] | default('unknown') }}
+      {% else %}
+      MISSING
+      {% endif %}
+  when: replication_net_mode == 'verify'
+
+- name: "APPLY: Create bond0"
+  ansible.builtin.uri:
+    url:           "{{ pve_api_base }}/nodes/{{ inventory_hostname }}/network"
+    method:        POST
+    headers:
+      Authorization: "{{ pve_auth_header }}"
+      Content-Type:  application/json
+    body_format:   json
+    body:
+      iface:                "{{ proxmox_bond.name }}"
+      type:                 "bond"
+      slaves:               "{{ proxmox_bond.slaves | join(' ') }}"
+      bond_mode:            "{{ proxmox_bond.mode }}"
+      bond_xmit_hash_policy: "{{ proxmox_bond.hash_policy }}"
+    validate_certs: "{{ pve_api.validate_certs }}"
+    status_code:   200
+  when:
+    - replication_net_mode == 'apply'
+    - bond_query.status != 200
+  register: bond_create
+  changed_when: bond_create.status == 200
+
+# ── Bridge ────────────────────────────────────────────────────────────────────
+
+- name: Query vmbr1 interface via API
+  ansible.builtin.uri:
+    url:           "{{ pve_api_base }}/nodes/{{ inventory_hostname }}/network/{{ proxmox_bridge.name }}"
+    method:        GET
+    headers:
+      Authorization: "{{ pve_auth_header }}"
+    validate_certs: "{{ pve_api.validate_certs }}"
+    status_code:   [200, 500]
+  register: bridge_query
+  check_mode: false
+
+- name: "VERIFY: Report vmbr1 status"
+  debug:
+    msg: >
+      vmbr1 on {{ inventory_hostname }}:
+      {% if bridge_query.status == 200 %}
+      EXISTS — address: {{ bridge_query.json.data.address | default('unknown') }},
+      ports: {{ bridge_query.json.data.bridge_ports | default('unknown') }}
+      {% else %}
+      MISSING
+      {% endif %}
+  when: replication_net_mode == 'verify'
+
+- name: "VERIFY: Report vmbr1 IP drift"
+  debug:
+    msg: >
+      vmbr1 IP on {{ inventory_hostname }}:
+      current={{ bridge_query.json.data.address | default('NOT SET') }}
+      inventory={{ proxmox_bridge_ip }}
+      {{ 'OK' if bridge_query.json.data.address | default('') == proxmox_bridge_ip else 'DRIFT DETECTED' }}
+  when:
+    - replication_net_mode == 'verify'
+    - bridge_query.status == 200
+
+- name: "APPLY: Create vmbr1"
+  ansible.builtin.uri:
+    url:           "{{ pve_api_base }}/nodes/{{ inventory_hostname }}/network"
+    method:        POST
+    headers:
+      Authorization: "{{ pve_auth_header }}"
+      Content-Type:  application/json
+    body_format:   json
+    body:
+      iface:        "{{ proxmox_bridge.name }}"
+      type:         "bridge"
+      address:      "{{ proxmox_bridge_ip }}"
+      netmask:      "{{ proxmox_bridge.prefix_len }}"
+      bridge_ports: "{{ proxmox_bridge.bridge_ports }}"
+      bridge_stp:   "{{ proxmox_bridge.bridge_stp }}"
+      bridge_fd:    "{{ proxmox_bridge.bridge_fd }}"
+      autostart:    1
+      comments:     "{{ proxmox_bridge.comment }}"
+    validate_certs: "{{ pve_api.validate_certs }}"
+    status_code:   200
+  when:
+    - replication_net_mode == 'apply'
+    - bridge_query.status != 200
+  register: bridge_create
+  changed_when: bridge_create.status == 200
+
+# ── Apply: reload network ─────────────────────────────────────────────────────
+
+- name: "APPLY: Reload network interfaces"
+  ansible.builtin.uri:
+    url:           "{{ pve_api_base }}/nodes/{{ inventory_hostname }}/network"
+    method:        PUT
+    headers:
+      Authorization: "{{ pve_auth_header }}"
+    validate_certs: "{{ pve_api.validate_certs }}"
+    status_code:   200
+  when:
+    - replication_net_mode == 'apply'
+    - bond_create.changed | default(false) or bridge_create.changed | default(false)

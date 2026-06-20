@@ -1,0 +1,30 @@
+# inventories/host_vars/lala107/main.yml
+---
+
+# ── LXC provisioning (consumed by proxmox_lxc role via create-lxc.yml) ───────
+# Container lives on lala100. These values override lxc.yml group defaults
+# where the syncoid container differs from the standard LXC profile.
+lxc_vmid:     1100107
+lxc_hostname: "syncoid100"
+lxc_ip:       "10.0.0.107/24"
+lxc_gateway:  "10.0.0.1"
+lxc_memory:   1024
+lxc_swap:     1024
+lxc_cores:    4
+lxc_disk:     "20"   # GB — stored on pve_storage_vm (local-lvm)
+
+# ── Replication network ───────────────────────────────────────────────────────
+replication:
+  address:      "172.16.100.3/28"
+  gateway:      "172.16.100.1"
+  route_subnet: "172.16.150.0/28"
+
+# Explicit ping targets — avoids netaddr dependency in replication_net_validate role
+replication_ping_targets:
+  - "172.16.100.1"   # lala100 vmbr1
+  - "172.16.100.2"   # lala110 TrueNAS
+  - "172.16.150.1"   # lala150 vmbr1
+  - "172.16.150.2"   # lala160 TrueNAS
+
+syncoid_service_name: "syncoid-atl"
+syncoid_ssh_key_path: "/home/replicator/.ssh/id_ed25519"

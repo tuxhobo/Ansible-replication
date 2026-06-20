@@ -1,0 +1,158 @@
+# roles/truenas_replication_net/tasks/main.yml
+#
+# Configures the replication NIC (enp6s19) and static route on TrueNAS hosts
+# via the v2.0 REST API. No SSH connection.
+#
+# Idempotent: GET before POST/PUT pattern (matches ansible-immich conventions).
+# All API calls isolated here for future WebSocket migration (TrueNAS v26).
+#
+# Required inventory vars:
+#   truenas_api_base                  (group_vars/truenas_hosts)
+#   truenas_api_key                   (host_vars vault)
+#   truenas_validate_certs            (group_vars/truenas_hosts)
+#   truenas_replication_interface     (group_vars/truenas_hosts)
+#   truenas_replication_ip            (host_vars)
+#   truenas_replication_prefix        (group_vars/truenas_hosts)
+#   truenas_static_routes[]           (host_vars)
+#
+# Variables:
+#   replication_net_mode: verify | apply  (default: verify)
+
+---
+# ── Interface ─────────────────────────────────────────────────────────────────
+
+- name: Query existing network interfaces
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/interface"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    status_code: 200
+  register: existing_interfaces
+  check_mode: false
+
+- name: Find replication interface record
+  set_fact:
+    rep_iface_record: >-
+      {{
+        existing_interfaces.json
+        | selectattr('name', 'equalto', truenas_replication_interface)
+        | list
+        | first | default({})
+      }}
+
+- name: Extract current IP from interface record
+  set_fact:
+    rep_iface_current_ip: >-
+      {{
+        rep_iface_record.aliases
+        | default([])
+        | selectattr('type', 'equalto', 'INET')
+        | map(attribute='address')
+        | list
+        | first | default('NOT CONFIGURED')
+      }}
+
+- name: "VERIFY: Report replication interface status"
+  debug:
+    msg: >
+      {{ truenas_replication_interface }} on {{ inventory_hostname }}:
+      current IP {{ rep_iface_current_ip }},
+      inventory IP {{ truenas_replication_ip }}
+      — {{ 'OK' if rep_iface_current_ip == truenas_replication_ip else 'DRIFT DETECTED' }}
+  when: replication_net_mode == 'verify'
+
+- name: "APPLY: Configure replication interface IP"
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/interface/id/{{ truenas_replication_interface }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+      Content-Type: application/json
+    body_format: json
+    body:
+      aliases:
+        - type: "INET"
+          address: "{{ truenas_replication_ip }}"
+          netmask: "{{ truenas_replication_prefix }}"
+      ipv4_dhcp: "{{ truenas_replication_dhcp }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    status_code: 200
+  when:
+    - replication_net_mode == 'apply'
+    - rep_iface_current_ip != truenas_replication_ip
+  register: iface_result
+  changed_when: iface_result.status == 200
+
+- name: "APPLY: Commit interface changes"
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/interface/commit"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+      Content-Type: application/json
+    body_format: json
+    body:
+      rollback: true
+      checkin_timeout: 60
+    validate_certs: "{{ truenas_validate_certs }}"
+    status_code: 200
+  when:
+    - replication_net_mode == 'apply'
+    - iface_result is defined
+    - iface_result.changed
+
+# ── Static routes ─────────────────────────────────────────────────────────────
+
+- name: Query existing static routes
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/staticroute"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    status_code: 200
+  register: existing_routes
+  check_mode: false
+
+- name: "VERIFY: Report static route status"
+  debug:
+    msg: >
+      Static route {{ item.destination }} via {{ item.gateway }} on {{ inventory_hostname }}:
+      {{
+        'OK' if (
+          existing_routes.json
+          | selectattr('destination', 'equalto', item.destination)
+          | selectattr('gateway', 'equalto', item.gateway)
+          | list | length > 0
+        ) else 'MISSING'
+      }}
+  loop: "{{ truenas_static_routes }}"
+  when: replication_net_mode == 'verify'
+
+- name: "APPLY: Create missing static routes"
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/staticroute"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+      Content-Type: application/json
+    body_format: json
+    body:
+      destination: "{{ item.destination }}"
+      gateway:     "{{ item.gateway }}"
+      description: "Ansible managed — replication network"
+    validate_certs: "{{ truenas_validate_certs }}"
+    status_code: 200
+  loop: "{{ truenas_static_routes }}"
+  when:
+    - replication_net_mode == 'apply'
+    - (
+        existing_routes.json
+        | selectattr('destination', 'equalto', item.destination)
+        | selectattr('gateway', 'equalto', item.gateway)
+        | list | length == 0
+      )
+  register: route_result
+  changed_when: route_result.status == 200

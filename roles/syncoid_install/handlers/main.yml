@@ -1,0 +1,6 @@
+# roles/syncoid_install/handlers/main.yml
+
+- name: restart timesyncd
+  ansible.builtin.systemd:
+    name: systemd-timesyncd
+    state: restarted

@@ -1,0 +1,13 @@
+# .gitignore
+.vault_pass*
+*.vault_pass
+.ansible/
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+*.unencrypted
+*.retry
+*.log
+/tmp/
+collections/ansible_collections

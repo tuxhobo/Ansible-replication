@@ -1,0 +1,5 @@
+# roles/syncoid_systemd/handlers/main.yml
+
+- name: reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true

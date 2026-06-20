@@ -1,0 +1,3 @@
+# roles/syncoid_net/defaults/main.yml
+
+replication_net_mode: verify
