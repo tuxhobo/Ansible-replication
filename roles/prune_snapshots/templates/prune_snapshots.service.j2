@@ -1,0 +1,13 @@
+# roles/prune_snapshots/templates/prune_snapshots.service.j2
+# Ansible managed — do not edit manually
+
+[Unit]
+Description=Prune auto-* snapshots on {{ prune.destination_host }} pool {{ prune.pool }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{ prune.remote_user }}
+ExecStart={{ prune.script_dest }}
+TimeoutStartSec={{ prune_timer.timeout_start_sec }}

@@ -27,11 +27,11 @@
   gather_facts: false
 
   vars:
-    # Pull LXC topology from lala107 host_vars — container lives on lala100
-    lxc_vmid:     "{{ hostvars['lala107'].lxc_vmid }}"
-    lxc_hostname: "{{ hostvars['lala107'].lxc_hostname }}"
-    lxc_ip:       "{{ hostvars['lala107'].lxc_ip }}"
-    lxc_gateway:  "{{ hostvars['lala107'].lxc_gateway }}"
+    # Pull LXC topology from syncoid100 host_vars — container lives on lala100
+    lxc_vmid:     "{{ hostvars['syncoid100'].lxc_vmid }}"
+    lxc_hostname: "{{ hostvars['syncoid100'].lxc_hostname }}"
+    lxc_ip:       "{{ hostvars['syncoid100'].lxc_ip }}"
+    lxc_gateway:  "{{ hostvars['syncoid100'].lxc_gateway }}"
 
   roles:
     - role: proxmox_lxc

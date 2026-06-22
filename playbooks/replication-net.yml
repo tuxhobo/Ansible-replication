@@ -7,7 +7,7 @@
 #   1. Proxmox hosts — bond0 and vmbr1 via REST API
 #   2. Proxmox VM network attachments — attach vmbr1 to TrueNAS VMs and syncoid LXC via REST API
 #   3. TrueNAS hosts — replication interface and static routes via REST API
-#   4. Smoke test — ping all replication addresses from lala107
+#   4. Smoke test — ping all replication addresses from syncoid100
 #
 # Prerequisites:
 #   - vault_pve_api_token set in lala100 and lala150 host_vars vaults

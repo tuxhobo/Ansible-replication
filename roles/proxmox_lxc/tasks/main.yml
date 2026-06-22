@@ -7,7 +7,7 @@
 # Required inventory vars (proxmox_hosts group_vars):
 #   pve_api.host, pve_api.user, pve_api.token_id, pve_api.token_secret, pve_api.validate_certs
 #
-# Required host_vars (lala107):
+# Required host_vars (syncoid100):
 #   lxc_vmid, lxc_hostname, lxc_ip, lxc_gateway
 #
 # Required group_vars (lxc.yml):

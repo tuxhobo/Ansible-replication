@@ -6,9 +6,9 @@
 # Does NOT manage PVE-side network device attachment (handled by pve_vm_net role).
 #
 # Required inventory vars:
-#   replication.address       (host_vars/lala107)
-#   replication.gateway       (host_vars/lala107)
-#   replication.route_subnet  (host_vars/lala107)
+#   replication.address       (host_vars/syncoid100)
+#   replication.gateway       (host_vars/syncoid100)
+#   replication.route_subnet  (host_vars/syncoid100)
 #   syncoid_replication_interface  (group_vars/syncoid_hosts)
 #
 # Variables:
@@ -22,7 +22,7 @@
       - replication.address is defined
       - replication.gateway is defined
       - replication.route_subnet is defined
-    fail_msg: "Missing one or more required replication vars in host_vars/lala107"
+    fail_msg: "Missing one or more required replication vars in host_vars/syncoid100"
 
 # ── Interface state ───────────────────────────────────────────────────────────
 

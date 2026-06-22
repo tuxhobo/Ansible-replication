@@ -1,0 +1,63 @@
+# roles/prune_snapshots/tasks/main.yml
+#
+# Deploys the prune_snapshots script, systemd service, and timer
+# to the syncoid LXC (lala107).
+#
+# Required inventory vars:
+#   prune        (group_vars/syncoid_hosts or host_vars/lala107)
+#   prune_timer  (group_vars/syncoid_hosts or host_vars/lala107)
+
+---
+- name: Deploy prune script
+  ansible.builtin.template:
+    src:   prune_snapshots.sh.j2
+    dest:  "{{ prune.script_dest }}"
+    owner: root
+    group: root
+    mode:  "0750"
+
+- name: Deploy prune service file
+  ansible.builtin.template:
+    src:   prune_snapshots.service.j2
+    dest:  "/etc/systemd/system/{{ prune.service_name }}.service"
+    owner: root
+    group: root
+    mode:  "0644"
+  notify: reload systemd
+
+- name: Deploy prune timer file
+  ansible.builtin.template:
+    src:   prune_snapshots.timer.j2
+    dest:  "/etc/systemd/system/{{ prune.service_name }}.timer"
+    owner: root
+    group: root
+    mode:  "0644"
+  notify: reload systemd
+
+- name: Flush handlers to reload systemd before enabling timer
+  meta: flush_handlers
+
+- name: Enable and start prune timer
+  ansible.builtin.systemd:
+    name:    "{{ prune.service_name }}.timer"
+    enabled: true
+    state:   started
+  when: not ansible_check_mode
+
+- name: Verify timer is active
+  command: systemctl is-active {{ prune.service_name }}.timer
+  register: timer_state
+  changed_when: false
+  failed_when: timer_state.stdout != 'active'
+  when: not ansible_check_mode
+
+- name: Report timer status
+  command: systemctl status {{ prune.service_name }}.timer
+  register: timer_status
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Show timer status
+  debug:
+    msg: "{{ timer_status.stdout_lines }}"
+  when: not ansible_check_mode

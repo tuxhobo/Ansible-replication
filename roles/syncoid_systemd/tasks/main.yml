@@ -8,7 +8,7 @@
 # Required inventory vars:
 #   syncoid              (group_vars/syncoid_hosts)
 #   syncoid_timer        (group_vars/syncoid_hosts)
-#   syncoid_service_name (host_vars/lala107)
+#   syncoid_service_name (host_vars/syncoid100)
 
 ---
 - name: Stop and disable existing syncoid timer if running

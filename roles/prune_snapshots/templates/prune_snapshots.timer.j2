@@ -1,0 +1,13 @@
+# roles/prune_snapshots/templates/prune_snapshots.timer.j2
+# Ansible managed — do not edit manually
+
+[Unit]
+Description=Run prune_snapshots weekly
+
+[Timer]
+OnCalendar={{ prune_timer.on_calendar }}
+AccuracySec={{ prune_timer.accuracy_sec }}
+Persistent={{ 'true' if prune_timer.persistent else 'false' }}
+
+[Install]
+WantedBy=timers.target

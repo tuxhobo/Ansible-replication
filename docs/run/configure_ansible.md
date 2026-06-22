@@ -139,11 +139,11 @@ Expected:
   |  |--lala110
   |  |--lala160
   |--@syncoid_hosts:
-  |  |--lala107
+  |  |--syncoid100
   |--@site_primary:
   |  |--lala100
   |  |--lala110
-  |  |--lala107
+  |  |--syncoid100
   |--@site_secondary:
   |  |--lala150
   |  |--lala160

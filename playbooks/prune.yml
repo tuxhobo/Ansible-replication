@@ -1,0 +1,21 @@
+# playbooks/prune.yml
+#
+# Deploys the snapshot prune script and systemd timer to lala107.
+# Prunes auto-* snapshots on lala160 via SSH using ZFS delegation.
+#
+# Prerequisites:
+#   - replicator user has sudo zfs access on lala160
+#   - SSH key deployed to lala160 authorized_keys for replicator
+#
+# Run:      ansible-playbook playbooks/prune.yml
+# Dry run:  ansible-playbook playbooks/prune.yml --check
+
+---
+- name: Deploy snapshot prune script and timer
+  hosts: syncoid_hosts
+  gather_facts: false
+  become: true
+
+  roles:
+    - role: prune_snapshots
+      tags: [prune]

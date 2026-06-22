@@ -2,7 +2,7 @@
 #
 # Verifies bond0 and vmbr1 configuration on Proxmox hosts via REST API.
 # No SSH. Uses ansible.builtin.uri against the Proxmox API.
-# Route persistence is verified indirectly by replication_net_validate on lala107.
+# Route persistence is verified indirectly by replication_net_validate on syncoid100.
 #
 # Required inventory vars:
 #   pve_api                          (group_vars/proxmox_hosts)

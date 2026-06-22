@@ -38,8 +38,8 @@ proxmox_bridge:
 # These are defaults — override in host_vars where a container differs.
 
 lxc_ostemplate: "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
-lxc_memory:     512
-lxc_swap:       512
+lxc_memory:     256
+lxc_swap:       256
 lxc_disk:       "8"     # GB
 lxc_cores:      1
 lxc_unprivileged: true

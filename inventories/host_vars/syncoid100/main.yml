@@ -1,4 +1,4 @@
-# inventories/host_vars/lala107/main.yml
+# inventories/host_vars/syncoid100/main.yml
 ---
 
 # ── LXC provisioning (consumed by proxmox_lxc role via create-lxc.yml) ───────

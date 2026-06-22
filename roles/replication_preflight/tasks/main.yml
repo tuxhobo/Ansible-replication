@@ -39,9 +39,9 @@
 - name: Assert syncoid source host matches lala110 replication IP
   assert:
     that:
-      - hostvars['lala107'].syncoid.source_host == hostvars['lala110'].truenas_replication_ip
+      - hostvars['syncoid100'].syncoid.source_host == hostvars['lala110'].truenas_replication_ip
     fail_msg: >
-      syncoid.source_host {{ hostvars['lala107'].syncoid.source_host }} does not match
+      syncoid.source_host {{ hostvars['syncoid100'].syncoid.source_host }} does not match
       lala110 truenas_replication_ip {{ hostvars['lala110'].truenas_replication_ip }}
     success_msg: "syncoid source host matches lala110 replication IP."
   run_once: true
@@ -49,9 +49,9 @@
 - name: Assert syncoid destination host matches lala160 replication IP
   assert:
     that:
-      - hostvars['lala107'].syncoid.destination_host == hostvars['lala160'].truenas_replication_ip
+      - hostvars['syncoid100'].syncoid.destination_host == hostvars['lala160'].truenas_replication_ip
     fail_msg: >
-      syncoid.destination_host {{ hostvars['lala107'].syncoid.destination_host }} does not match
+      syncoid.destination_host {{ hostvars['syncoid100'].syncoid.destination_host }} does not match
       lala160 truenas_replication_ip {{ hostvars['lala160'].truenas_replication_ip }}
     success_msg: "syncoid destination host matches lala160 replication IP."
   run_once: true

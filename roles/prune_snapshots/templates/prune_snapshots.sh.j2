@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# roles/prune_snapshots/templates/prune_snapshots.sh.j2
+# Ansible managed — do not edit manually
+#
+# Prunes auto-* snapshots on {{ prune.destination_host }} via SSH.
+# Retains: {{ prune.retention.daily }} daily, {{ prune.retention.weekly }} weekly, {{ prune.retention.monthly }} monthly.
+# Ships structured logs to syslog (tag: prune_snapshots).
+
+set -euo pipefail
+
+SSH_CMD="ssh -i {{ prune.ssh_key }} {{ prune.remote_user }}@{{ prune.destination_host }}"
+POOL="{{ prune.pool }}"
+PATTERN="{{ prune.snapshot_pattern }}"
+KEEP_DAILY={{ prune.retention.daily }}
+KEEP_WEEKLY={{ prune.retention.weekly }}
+KEEP_MONTHLY={{ prune.retention.monthly }}
+DESTINATION_HOST="{{ prune.destination_host }}"
+
+{% raw %}
+log() {
+  local level="$1"; shift
+  logger -t prune_snapshots "level=$level $*"
+}
+
+run_start=$(date +%s)
+log INFO "action=run_start host=$DESTINATION_HOST pool=$POOL pattern=$PATTERN"
+
+# Verify SSH connectivity before doing anything
+if ! $SSH_CMD true 2>/dev/null; then
+  log ERROR "action=ssh_check status=failed host=$DESTINATION_HOST"
+  exit 1
+fi
+log INFO "action=ssh_check status=ok"
+
+# Get all datasets in pool
+mapfile -t datasets < <(
+  $SSH_CMD "sudo zfs list -H -o name -r $POOL" 2>/dev/null \
+  | grep -v "^${POOL}$"
+)
+
+if [[ ${#datasets[@]} -eq 0 ]]; then
+  log ERROR "action=dataset_list status=empty pool=$POOL"
+  exit 1
+fi
+
+total_destroyed=0
+total_retained=0
+total_errors=0
+
+for dataset in "${datasets[@]}"; do
+  # List snapshots matching pattern, oldest first
+  mapfile -t snaps < <(
+    $SSH_CMD "sudo zfs list -H -t snapshot -o name -s creation $dataset" 2>/dev/null \
+    | grep "@${PATTERN}" || true
+  )
+
+  snap_count=${#snaps[@]}
+
+  if [[ $snap_count -eq 0 ]]; then
+    log INFO "action=dataset_skip dataset=$dataset reason=no_matching_snapshots"
+    continue
+  fi
+
+  # Classify by age — daily/weekly/monthly buckets
+  # Strategy: walk newest-to-oldest, retain the first N of each cadence
+  declare -A seen_days seen_weeks seen_months
+  declare -a to_destroy to_retain
+
+  seen_days=(); seen_weeks=(); seen_months=()
+  to_destroy=(); to_retain=()
+
+  # Reverse array (newest first)
+  for (( i=${#snaps[@]}-1; i>=0; i-- )); do
+    snap="${snaps[$i]}"
+    # Extract date portion from snapshot name — expects auto-YYYY-MM-DD_HH-MM
+    date_str=$(echo "$snap" | grep -oP '\d{4}-\d{2}-\d{2}' | head -1 || true)
+
+    if [[ -z "$date_str" ]]; then
+      # Can't parse date — retain to be safe
+      to_retain+=("$snap")
+      log INFO "action=retain dataset=$dataset snapshot=$snap reason=unparseable_date"
+      continue
+    fi
+
+    day="$date_str"
+    week=$(date -d "$date_str" +%Y-W%V 2>/dev/null || echo "unknown")
+    month=$(date -d "$date_str" +%Y-%m 2>/dev/null || echo "unknown")
+
+    retain=false
+
+    if [[ ${#seen_days[@]} -lt $KEEP_DAILY && -z "${seen_days[$day]+x}" ]]; then
+      seen_days[$day]=1; retain=true
+    fi
+    if [[ ${#seen_weeks[@]} -lt $KEEP_WEEKLY && -z "${seen_weeks[$week]+x}" ]]; then
+      seen_weeks[$week]=1; retain=true
+    fi
+    if [[ ${#seen_months[@]} -lt $KEEP_MONTHLY && -z "${seen_months[$month]+x}" ]]; then
+      seen_months[$month]=1; retain=true
+    fi
+
+    if $retain; then
+      to_retain+=("$snap")
+    else
+      to_destroy+=("$snap")
+    fi
+  done
+
+  pre_count=$snap_count
+  destroyed=0
+  errors=0
+
+  for snap in "${to_destroy[@]}"; do
+    if $SSH_CMD "sudo zfs destroy $snap" 2>/dev/null; then
+      (( destroyed++ )) || true
+      log INFO "action=destroy status=ok dataset=$dataset snapshot=$snap"
+    else
+      (( errors++ )) || true
+      log ERROR "action=destroy status=failed dataset=$dataset snapshot=$snap"
+    fi
+  done
+
+  retained=${#to_retain[@]}
+  (( total_destroyed += destroyed )) || true
+  (( total_retained += retained )) || true
+  (( total_errors += errors )) || true
+
+  log INFO "action=dataset_summary dataset=$dataset pre_count=$pre_count destroyed=$destroyed retained=$retained errors=$errors"
+
+  unset seen_days seen_weeks seen_months to_destroy to_retain
+done
+
+run_end=$(date +%s)
+elapsed=$(( run_end - run_start ))
+
+if [[ $total_errors -gt 0 ]]; then
+  status=completed_with_errors
+else
+  status=ok
+fi
+
+log INFO "action=run_complete status=$status total_destroyed=$total_destroyed total_retained=$total_retained total_errors=$total_errors elapsed_sec=$elapsed"
+
+[[ $total_errors -eq 0 ]]
+{% endraw %}

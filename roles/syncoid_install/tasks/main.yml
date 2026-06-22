@@ -8,7 +8,7 @@
 #   syncoid_packages          (group_vars/syncoid_hosts)
 #   syncoid_users             (group_vars/syncoid_hosts)
 #   syncoid_install           (group_vars/syncoid_hosts)
-#   syncoid_ssh_key_path      (host_vars/lala107)
+#   syncoid_ssh_key_path      (host_vars/syncoid100)
 #   syncoid_ntp_servers       (group_vars/syncoid_hosts)
 
 ---
@@ -84,7 +84,7 @@
       - syncoid_install.version != 'UNSET'
     fail_msg: >
       syncoid_install.version is UNSET in group_vars/syncoid_hosts.
-      Run 'syncoid --version' on lala107, set the version tag, then re-run.
+      Run 'syncoid --version' on syncoid100, set the version tag, then re-run.
 
 - name: Check installed syncoid version
   command: "{{ syncoid_install.bin_dest }} --version"

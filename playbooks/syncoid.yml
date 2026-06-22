@@ -1,14 +1,15 @@
 # playbooks/syncoid.yml
 #
-# Configures the syncoid LXC container (lala107).
+# Configures the syncoid LXC container (syncoid100).
 # Replaces existing configuration completely — safe to re-run.
 #
 # Play order:
 #   1. Attach syncoid LXC to replication network (PVE side)
 #   2. Configure eth1 inside the LXC
-#   3. Verify replication network connectivity from lala107
+#   3. Verify replication network connectivity from syncoid100
 #   4. Install packages, users, syncoid binary
 #   5. Deploy systemd service and timer
+#   6. Configure rsyslog to forward to Graylog server
 #
 # Prerequisites:
 #   - CT 107 exists and is running (create-lxc.yml has been run)
@@ -19,7 +20,7 @@
 #
 # Post-run manual steps (see RUNBOOK.md):
 #   - Add replicator public key to replicator@lala110 and replicator@lala160
-#   - Test SSH connectivity from lala107 to both TrueNAS hosts
+#   - Test SSH connectivity from syncoid100 to both TrueNAS hosts
 #   - If atl/pve-backups has no common snapshot: manual syncoid run required
 #   - If ZFS feature flag divergence persists: resolve before timer fires
 #
@@ -46,7 +47,7 @@
       vars:
         replication_net_mode: apply
 
-- name: Verify replication network connectivity from lala107
+- name: Verify replication network connectivity from syncoid100
   hosts: syncoid_hosts
   gather_facts: false
   become: true
@@ -72,3 +73,11 @@
   roles:
     - role: syncoid_systemd
       tags: [systemd]
+
+- name: Configure rsyslog for Graylog on syncoid hosts
+  hosts: syncoid_hosts
+  gather_facts: false
+  become: true
+  roles:
+    - role: graylog
+      tags: [graylog]

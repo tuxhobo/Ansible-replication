@@ -5,7 +5,7 @@
 # Read-only — no changes.
 #
 # Required inventory vars:
-#   replication_ping_targets   (host_vars/lala107)
+#   replication_ping_targets   (host_vars/syncoid100)
 
 ---
 - name: Show replication routing table

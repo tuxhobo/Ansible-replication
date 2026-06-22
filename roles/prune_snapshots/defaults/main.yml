@@ -1,0 +1,7 @@
+# roles/prune_snapshots/defaults/main.yml
+
+prune_timer:
+  on_calendar:       "Mon *-*-* 03:00:00"
+  accuracy_sec:      "1s"
+  persistent:        true
+  timeout_start_sec: "2h"

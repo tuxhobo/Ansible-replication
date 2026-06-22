@@ -45,38 +45,19 @@ Intentionally stops before:
 
 ## Phase 1: Create the LXC Container
 
-Create via the Proxmox UI on lala100.
+```bash
+ansible-playbook playbooks/create-lxc.yml
+```
 
-**General:**
-- CT ID: `107`
-- Hostname: `syncoid100`
-- Unprivileged: `yes`
-- Nesting: `no`
+Verify before continuing:
 
-**Template:**
-- Storage: `local`
-- Template: `Debian 12`
+```bash
+ssh -t admin@10.0.0.100 'sudo pct status 1100107'
+# expected: status: running
+ping -c 2 10.0.0.107
+# expected: replies from 10.0.0.107
+```
 
-**Disks:**
-- Storage: `local-lvm`
-- Disk size: `20GB`
-
-**CPU:**
-- Cores: `4`
-
-**Memory:**
-- Memory: `1024 MiB`
-- Swap: `1024 MiB`
-
-**Network — eth0 (management):**
-- Bridge: `vmbr0`
-- IPv4: `10.0.0.107/24`
-- Gateway: `10.0.0.1`
-
-Do not configure eth1 (replication interface) here.
-Ansible configures it.
-
-Start the container after creation.
 
 ---
 
@@ -149,13 +130,13 @@ ssh-copy-id -i ~/.ssh/ansible_replication_key.pub ansible@10.0.0.107
 ### Step 2: Verify Ansible connectivity
 
 ```bash
-ansible lala107 -m ping
+ansible syncoid100 -m ping
 ```
 
 Expected:
 
 ```
-lala107 | SUCCESS => {
+syncoid100 | SUCCESS => {
     "changed": false,
     "ping": "pong"
 }
@@ -195,7 +176,7 @@ If the replicator key was newly generated, the playbook prints it:
 
 ```
 TASK [syncoid_install : Display public key...]
-ok: [lala107] => {
+ok: [syncoid100] => {
     "msg": "Replicator public key: ssh-ed25519 AAAA..."
 }
 ```
@@ -214,7 +195,7 @@ chmod 600 ~/.ssh/authorized_keys
 
 ### Step 3: Test SSH connectivity from syncoid LXC
 
-Log in to lala107 and run:
+Log in to syncoid100 and run:
 
 ```bash
 ssh -i /home/replicator/.ssh/id_ed25519 replicator@172.16.100.2 'zfs list atl'
@@ -271,4 +252,4 @@ At this stage:
 
 - Manual bootstrap steps are intentional — do not automate without updating this document
 - Update when Ansible syntax, Debian version, or syncoid install method changes
-- The replicator SSH key is stored at `/home/replicator/.ssh/id_ed25519` on lala107
+- The replicator SSH key is stored at `/home/replicator/.ssh/id_ed25519` on syncoid100
