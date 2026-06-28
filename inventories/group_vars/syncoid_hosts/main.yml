@@ -60,6 +60,9 @@ graylog:
   port: 514
   protocol: udp
 
+rsyslog_filters:
+  - "$programname == 'systemd' and $msg contains 'systemd-logind'"
+
 # --- Prune snapshots  configuration on lala160 ---
 # --- TrueNAS prunes snapshots that it creates. ---
 # --- None of the snapshots on lala160 are created by the snapshot task on lala160 ---

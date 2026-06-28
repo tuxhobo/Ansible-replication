@@ -1,0 +1,6 @@
+# roles/rsyslog/handlers/main.yml
+---
+- name: restart rsyslog
+  ansible.builtin.service:
+    name: rsyslog
+    state: restarted

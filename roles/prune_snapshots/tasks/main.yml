@@ -14,7 +14,7 @@
     dest:  "{{ prune.script_dest }}"
     owner: root
     group: root
-    mode:  "0750"
+    mode:  "0755"
 
 - name: Deploy prune service file
   ansible.builtin.template:

@@ -1,0 +1,19 @@
+# roles/rsyslog/tasks/main.yml
+---
+- name: Verify rsyslog is installed
+  ansible.builtin.command: dpkg-query -W -f='${Status}' rsyslog
+  register: rsyslog_status
+  changed_when: false
+  failed_when: rsyslog_status.rc != 0 or 'install ok installed' not in rsyslog_status.stdout
+
+- name: Deploy rsyslog suppression filters
+  ansible.builtin.template:
+    src:   50-filters.conf.j2
+    dest:  /etc/rsyslog.d/50-filters.conf
+    owner: root
+    group: root
+    mode:  "0644"
+  notify: restart rsyslog
+
+- name: Flush handlers to apply config before sending test message
+  ansible.builtin.meta: flush_handlers

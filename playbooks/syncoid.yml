@@ -74,6 +74,14 @@
     - role: syncoid_systemd
       tags: [systemd]
 
+- name: Configure rsyslog on syncoid hosts
+  hosts: syncoid_hosts
+  gather_facts: false
+  become: true
+  roles:
+    - role: rsyslog
+      tags: [rsyslog]
+
 - name: Configure rsyslog for Graylog on syncoid hosts
   hosts: syncoid_hosts
   gather_facts: false

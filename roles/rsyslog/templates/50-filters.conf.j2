@@ -1,0 +1,7 @@
+# /etc/rsyslog.d/50-filters.conf
+# Managed by Ansible - do not edit manually
+{% if rsyslog_filters is defined and rsyslog_filters | length > 0 %}
+{% for filter in rsyslog_filters %}
+if {{ filter }} then stop
+{% endfor %}
+{% endif %}
